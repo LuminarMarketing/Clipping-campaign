@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TikTok Campaign Tracker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; background: #f8f9fa; color: #222; }
+    h1 { margin-bottom: 0.25rem; }
+    .meta { color: #666; font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .card { background: #fff; padding: 1rem; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .card span { display: block; font-size: 0.85rem; color: #666; }
+    .card strong { font-size: 1.5rem; }
+    .controls { margin-bottom: 1rem; }
+    select { padding: 0.5rem; font-size: 1rem; border-radius: 6px; border: 1px solid #ccc; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: #111; color: #fff; cursor: pointer; user-select: none; }
+    th:hover { background: #333; }
+    a { color: #0066cc; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <h1>TikTok Campaign Tracker</h1>
+  <div class="meta" id="updated">Loading...</div>
+
+  <div class="cards">
+    <div class="card"><span>Total Views</span><strong id="t-views">0</strong></div>
+    <div class="card"><span>Total Likes</span><strong id="t-likes">0</strong></div>
+    <div class="card"><span>Total Comments</span><strong id="t-comments">0</strong></div>
+    <div class="card"><span>Total Saves</span><strong id="t-saves">0</strong></div>
+    <div class="card"><span>Total Shares</span><strong id="t-shares">0</strong></div>
+  </div>
+
+  <div class="controls">
+    <label for="accountFilter">Filter by Account: </label>
+    <select id="accountFilter"><option value="ALL">All Accounts</option></select>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th onclick="sortBy('account')">Account ↕</th>
+        <th onclick="sortBy('title')">Video ↕</th>
+        <th onclick="sortBy('views')">Views ↕</th>
+        <th onclick="sortBy('likes')">Likes ↕</th>
+        <th onclick="sortBy('comments')">Comments ↕</th>
+        <th onclick="sortBy('saves')">Saves ↕</th>
+        <th onclick="sortBy('shares')">Shares ↕</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+
+  <script>
+    let allVideos = [];
+    let currentSort = { key: 'views', asc: false };
+
+    async function loadData() {
+      const res = await fetch('data.json?t=' + Date.now());
+      const data = await res.json();
+      document.getElementById('updated').textContent = `Last updated: ${data.last_updated} (${data.videos.length} videos)`;
+      allVideos = data.videos;
+
+      const accounts = [...new Set(allVideos.map(v => v.account))].sort();
+      const select = document.getElementById('accountFilter');
+      accounts.forEach(acc => {
+        const opt = document.createElement('option');
+        opt.value = acc;
+        opt.textContent = acc;
+        select.appendChild(opt);
+      });
+      select.addEventListener('change', render);
+      render();
+    }
+
+    function sortBy(key) {
+      currentSort.asc = currentSort.key === key ? !currentSort.asc : false;
+      currentSort.key = key;
+      render();
+    }
+
+    function render() {
+      const filter = document.getElementById('accountFilter').value;
+      let list = filter === 'ALL' ? [...allVideos] : allVideos.filter(v => v.account === filter);
+
+      list.sort((a, b) => {
+        const valA = a[currentSort.key], valB = b[currentSort.key];
+        if (typeof valA === 'string') return currentSort.asc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        return currentSort.asc ? valA - valB : valB - valA;
+      });
+
+      const sum = key => list.reduce((acc, v) => acc + (v[key] || 0), 0).toLocaleString();
+      document.getElementById('t-views').textContent = sum('views');
+      document.getElementById('t-likes').textContent = sum('likes');
+      document.getElementById('t-comments').textContent = sum('comments');
+      document.getElementById('t-saves').textContent = sum('saves');
+      document.getElementById('t-shares').textContent = sum('shares');
+
+      document.getElementById('tableBody').innerHTML = list.map(v => `
+        <tr>
+          <td>@${v.account}</td>
+          <td><a href="${v.url}" target="_blank">${v.title}</a></td>
+          <td>${v.views.toLocaleString()}</td>
+          <td>${v.likes.toLocaleString()}</td>
+          <td>${v.comments.toLocaleString()}</td>
+          <td>${v.saves.toLocaleString()}</td>
+          <td>${v.shares.toLocaleString()}</td>
+        </tr>
+      `).join('');
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
